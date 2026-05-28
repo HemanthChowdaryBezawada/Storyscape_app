@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Outer medallion frame -->
+    <path
+        android:fillColor="#151A2E"
+        android:strokeColor="@color/xp_gold"
+        android:strokeWidth="6"
+        android:pathData="M100,10A90,90 0,1 1,99.9 10Z"/>
+    <!-- Inner medallion dark overlay -->
+    <path
+        android:fillColor="#0D1122"
+        android:strokeColor="@color/accent_purple"
+        android:strokeWidth="3"
+        android:pathData="M100,25A75,75 0,1 1,99.9 25Z"/>
+    <!-- Dragon Silhouette (Simplistic stylized design) -->
+    <path
+        android:fillColor="@color/accent_purple"
+        android:pathData="M100,50 C120,50 140,70 140,95 C140,110 130,120 120,120 C110,120 100,110 100,95 C100,80 90,80 80,95 C70,110 80,135 100,150 C70,150 50,120 50,95 C50,70 80,50 100,50 Z"/>
+    <!-- Dragon Wings hint -->
+    <path
+        android:strokeColor="@color/accent_blue"
+        android:strokeWidth="3.5"
+        android:fillColor="#00000000"
+        android:pathData="M100,95 Q140,80 160,110 M100,95 Q60,80 40,110"/>
+    <!-- Gem center -->
+    <path
+        android:fillColor="#FF7C4DFF"
+        android:pathData="M100,88 L108,96 L100,104 L92,96 Z"/>
+</vector>

@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Outer ring glow -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/accent_purple"
+        android:strokeWidth="3"
+        android:pathData="M60,10A50,50 0,1 1,59.9 10Z"/>
+    <!-- Face background -->
+    <path
+        android:fillColor="#241E3A"
+        android:pathData="M60,18A42,42 0,1 1,59.9 18Z"/>
+    <!-- Ears -->
+    <path
+        android:fillColor="#C7A6FF"
+        android:pathData="M35,42 L20,20 L45,35 Z"/>
+    <path
+        android:fillColor="#C7A6FF"
+        android:pathData="M85,42 L100,20 L75,35 Z"/>
+    <!-- Cute Eyes -->
+    <path
+        android:fillColor="@color/accent_blue"
+        android:pathData="M48,55A6,6 0,1 1,47.9 55Z"/>
+    <path
+        android:fillColor="@color/accent_blue"
+        android:pathData="M72,55A6,6 0,1 1,71.9 55Z"/>
+    <!-- Bioluminescent spots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,35A3,3 0,1 1,59.9 35Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,38A2,2 0,1 1,47.9 38Z"/>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,38A2,2 0,1 1,71.9 38Z"/>
+    <!-- Smile -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M54,68 Q60,74 66,68"/>
+</vector>

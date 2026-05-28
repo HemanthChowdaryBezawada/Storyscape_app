@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>AR 3D Viewer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent !important;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            background: transparent !important;
+        }
+        /* Scanning overlay UI */
+        #scanner-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        #scanner-line {
+            position: absolute;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(to right, transparent, #22c55e, #86efac, #22c55e, transparent);
+            box-shadow: 0 0 15px #22c55e, 0 0 30px #86efac;
+            top: 0;
+            animation: scanMove 3s infinite linear;
+            display: none;
+        }
+        #reticle {
+            width: 220px;
+            height: 220px;
+            max-width: 70%;
+            aspect-ratio: 1;
+            border: 2px dashed rgba(34, 197, 94, 0.4);
+            border-radius: 20px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(34, 197, 94, 0.1);
+            animation: pulseReticle 2s infinite ease-in-out;
+            display: none;
+        }
+        #reticle::before, #reticle::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: #22c55e;
+            border-style: solid;
+        }
+        /* Top Left and Bottom Right corners for reticle */
+        #reticle-corners {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+        }
+        .corner {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            border-color: #22c55e;
+            border-width: 4px;
+            border-style: none;
+        }
+        .tl { top: -2px; left: -2px; border-top-style: solid; border-left-style: solid; border-top-left-radius: 12px; }
+        .tr { top: -2px; right: -2px; border-top-style: solid; border-right-style: solid; border-top-right-radius: 12px; }
+        .bl { bottom: -2px; left: -2px; border-bottom-style: solid; border-left-style: solid; border-bottom-left-radius: 12px; }
+        .br { bottom: -2px; right: -2px; border-bottom-style: solid; border-right-style: solid; border-bottom-right-radius: 12px; }
+
+        @keyframes scanMove {
+            0% { top: 15%; }
+            50% { top: 85%; }
+            100% { top: 15%; }
+        }
+        @keyframes pulseReticle {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.03); opacity: 1; box-shadow: inset 0 0 35px rgba(34, 197, 94, 0.25); }
+        }
+
+        /* Message Bubble UI */
+        #message-overlay {
+            position: absolute;
+            bottom: 140px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            z-index: 100;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(168, 85, 247, 0.4);
+            border-radius: 16px;
+            padding: 14px 20px;
+            width: 85%;
+            max-width: 320px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(168, 85, 247, 0.2);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+        }
+        #message-overlay.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        #message-title {
+            color: #c084fc;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 4px;
+        }
+        #message-text {
+            color: #f1f5f9;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div id="scanner-ui">
+        <div id="scanner-line"></div>
+        <div id="reticle">
+            <div id="reticle-corners">
+                <div class="corner tl"></div>
+                <div class="corner tr"></div>
+                <div class="corner bl"></div>
+                <div class="corner br"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="message-overlay">
+        <div id="message-title">Lumina</div>
+        <div id="message-text">Scanning for magic crystal runes...</div>
+    </div>
+
+    <!-- Include Three.js via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer;
+        let crystalGroup, mainCrystal, innerCrystal;
+        let particleSystem, particleCount = 120;
+        let isModelVisible = false;
+
+        // Interaction state
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let rotationVelocity = { x: 0.003, y: 0.008 }; // Default auto-rotate speed
+        let lastInteractionTime = 0;
+        let burstActive = false;
+        let burstProgress = 0;
+
+        init();
+        animate();
+
+        function init() {
+            // 1. Setup Scene with transparent background
+            scene = new THREE.Scene();
+
+            // 2. Setup Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.z = 8;
+
+            // 3. Setup WebGL Renderer with Alpha enabled (transparency)
+            renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setClearColor(0x000000, 0); // Transparent base
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // 4. Setup Lights (Bright neon point lights for dramatic crystal reflections)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+            scene.add(ambientLight);
+
+            const purpleLight = new THREE.PointLight(0xa855f7, 2, 20);
+            purpleLight.position.set(-3, 3, 3);
+            scene.add(purpleLight);
+
+            const cyanLight = new THREE.PointLight(0x06b6d4, 2, 20);
+            cyanLight.position.set(3, -3, 3);
+            scene.add(cyanLight);
+
+            const topWhiteLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            topWhiteLight.position.set(0, 5, 2);
+            scene.add(topWhiteLight);
+
+            // 5. Create Crystal Group (initially scaled to 0 to hide it)
+            crystalGroup = new THREE.Group();
+            crystalGroup.scale.set(0.001, 0.001, 0.001);
+            scene.add(crystalGroup);
+
+            // Main outer crystal shape (a neon purple double pyramid / octahedron)
+            const outerGeo = new THREE.OctahedronGeometry(1.6, 0);
+            const outerMat = new THREE.MeshStandardMaterial({
+                color: 0xa855f7,
+                emissive: 0x3b0764,
+                roughness: 0.1,
+                metalness: 0.9,
+                transparent: true,
+                opacity: 0.82,
+                flatShading: true
+            });
+            mainCrystal = new THREE.Mesh(outerGeo, outerMat);
+            crystalGroup.add(mainCrystal);
+
+            // Inner glowing cyan wireframe crystal rotating oppositely
+            const innerGeo = new THREE.OctahedronGeometry(1.0, 0);
+            const innerMat = new THREE.MeshBasicMaterial({
+                color: 0x22d3ee,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.55
+            });
+            innerCrystal = new THREE.Mesh(innerGeo, innerMat);
+            crystalGroup.add(innerCrystal);
+
+            // 6. Magic Particle System
+            const pGeometry = new THREE.BufferGeometry();
+            const pPositions = new Float32Array(particleCount * 3);
+            const pVelocities = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                // Random position in a sphere around center
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+                const distance = 0.5 + Math.random() * 2.8;
+
+                pPositions[i * 3] = distance * Math.sin(phi) * Math.cos(theta);
+                pPositions[i * 3 + 1] = (Math.random() - 0.5) * 4.0; // Y axis spread
+                pPositions[i * 3 + 2] = distance * Math.sin(phi) * Math.sin(theta);
+
+                // Particle velocity (speed upwards, float slightly outward)
+                pVelocities.push({
+                    x: (Math.random() - 0.5) * 0.015,
+                    y: 0.01 + Math.random() * 0.03,
+                    z: (Math.random() - 0.5) * 0.015,
+                    originalDist: distance
+                });
+            }
+
+            pGeometry.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+
+            // Create circular glowing particle texture procedurally using a canvas
+            const pTexture = createParticleTexture();
+            const pMaterial = new THREE.PointsMaterial({
+                color: 0xe2e8f0,
+                size: 0.14,
+                map: pTexture,
+                blending: THREE.AdditiveBlending,
+                transparent: true,
+                opacity: 0, // initially hidden
+                depthWrite: false
+            });
+
+            particleSystem = new THREE.Points(pGeometry, pMaterial);
+            particleSystem.userData = { velocities: pVelocities };
+            scene.add(particleSystem);
+
+            // 7. Input Touch Event Listeners for dragging/rotating crystal
+            setupTouchEvents();
+
+            // 8. Handle Window Resize
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // Generate glowing particle texture procedurally to keep HTML self-contained
+        function createParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 32;
+            canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            
+            const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.2, 'rgba(103, 232, 249, 0.8)'); // Light blue neon
+            grad.addColorStop(0.5, 'rgba(168, 85, 247, 0.3)');  // Purple aura
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 32);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function setupTouchEvents() {
+            // Mouse/Touch Start
+            const startHandler = (clientX, clientY) => {
+                isDragging = true;
+                previousMousePosition = { x: clientX, y: clientY };
+                lastInteractionTime = Date.now();
+            };
+
+            window.addEventListener('mousedown', (e) => startHandler(e.clientX, e.clientY));
+            window.addEventListener('touchstart', (e) => {
+                if (e.touches.length > 0) {
+                    startHandler(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            });
+
+            // Mouse/Touch Move
+            const moveHandler = (clientX, clientY) => {
+                if (!isDragging || !isModelVisible) return;
+                
+                const deltaX = clientX - previousMousePosition.x;
+                const deltaY = clientY - previousMousePosition.y;
+
+                // Update rotational velocities based on drag distance
+                rotationVelocity.y = deltaX * 0.006;
+                rotationVelocity.x = deltaY * 0.006;
+
+                previousMousePosition = { x: clientX, y: clientY };
+                lastInteractionTime = Date.now();
+            };
+
+            window.addEventListener('mousemove', (e) => moveHandler(e.clientX, e.clientY));
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length > 0) {
+                    moveHandler(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            });
+
+            // End Dragging
+            const endHandler = () => { isDragging = false; };
+            window.addEventListener('mouseup', endHandler);
+            window.addEventListener('touchend', endHandler);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ==========================================
+        // EXPOSED KOTLIN-JAVASCRIPT API INTERFACE
+        // ==========================================
+
+        // 1. Trigger the green scanner grid/radar UI
+        window.startScan = function() {
+            document.getElementById('scanner-ui').style.opacity = 1;
+            document.getElementById('scanner-line').style.display = 'block';
+            document.getElementById('reticle').style.display = 'block';
+            
+            showToastMessage("LUMINA", "Scanning book page runes...");
+        };
+
+        // 2. Load and fade in the crystal model
+        window.showModel = function(modelType) {
+            isModelVisible = true;
+
+            // Configure colors based on story type
+            let mainColor = 0xa855f7; // Purple (Crystal Cave)
+            let emissiveColor = 0x3b0764;
+            let innerColor = 0x22d3ee; // Cyan core
+            let particleColor = 0xe2e8f0; // White/blue sparks
+            let toastTitle = "CRYSTAL UNLOCKED";
+            let toastMsg = "✨ The Magical Crystal of Lumara has appeared!";
+
+            if (modelType === "dino_valley") {
+                mainColor = 0xf97316; // Orange (Dino Valley)
+                emissiveColor = 0x7c2d12;
+                innerColor = 0xef4444; // Red core
+                particleColor = 0xfdba74; // Amber sparks
+                toastTitle = "JURASSIC RUNE";
+                toastMsg = "🌋 The Volcano Ember Core of Dino Valley has appeared!";
+            } else if (modelType === "cosmic_reef") {
+                mainColor = 0x06b6d4; // Cyan (Cosmic Reef)
+                emissiveColor = 0x164e63;
+                innerColor = 0x10b981; // Emerald core
+                particleColor = 0xa7f3d0; // Teal sparks
+                toastTitle = "AQUATIC RUNE";
+                toastMsg = "🌊 The Bioluminescent Aqua Shell has appeared!";
+            } else if (modelType === "lost_phoenix") {
+                mainColor = 0xef4444; // Fiery Red (Lost Phoenix)
+                emissiveColor = 0x7f1d1d;
+                innerColor = 0xf59e0b; // Gold core
+                particleColor = 0xfef08a; // Yellow/fire sparks
+                toastTitle = "PHOENIX EMBLEM";
+                toastMsg = "🔥 The Fire Crest of the Lost Phoenix has appeared!";
+            } else if (modelType === "galaxy_quest") {
+                mainColor = 0x3b82f6; // Space Blue (Galaxy Quest)
+                emissiveColor = 0x1e3a8a;
+                innerColor = 0x10b981; // Neon green core
+                particleColor = 0x93c5fd; // Blue/white stardust sparks
+                toastTitle = "COSMIC MATRIX";
+                toastMsg = "🚀 The Stellar Cockpit Navigation Panel has appeared!";
+            }
+
+
+            // Apply properties dynamically
+            if (mainCrystal && innerCrystal && particleSystem) {
+                mainCrystal.material.color.setHex(mainColor);
+                mainCrystal.material.emissive.setHex(emissiveColor);
+                innerCrystal.material.color.setHex(innerColor);
+                particleSystem.material.color.setHex(particleColor);
+            }
+
+            // Hide scanner elements
+            document.getElementById('scanner-line').style.display = 'none';
+            document.getElementById('reticle').style.display = 'none';
+            document.getElementById('scanner-ui').style.opacity = 0;
+
+            showToastMessage(toastTitle, toastMsg);
+
+            // Trigger entrance animation scale-up
+            let scaleVal = 0.001;
+            const entryInterval = setInterval(() => {
+                scaleVal += (1.0 - scaleVal) * 0.12;
+                crystalGroup.scale.set(scaleVal, scaleVal, scaleVal);
+                
+                // Fade in particles opacity
+                particleSystem.material.opacity = scaleVal * 0.9;
+
+                if (scaleVal >= 0.99) {
+                    crystalGroup.scale.set(1, 1, 1);
+                    particleSystem.material.opacity = 0.9;
+                    clearInterval(entryInterval);
+                }
+            }, 16);
+        };
+
+
+        // 3. Make the crystal spin rapidly and release a huge burst of particles
+        window.triggerBurst = function() {
+            if (burstActive || !isModelVisible) return;
+            burstActive = true;
+            burstProgress = 0;
+            
+            // Spin rapidly
+            rotationVelocity.y = 0.35;
+            rotationVelocity.x = 0.08;
+
+            showToastMessage("LUMINA", "Feel the crystal's magical energy surge!");
+
+            // Notify Kotlin back that interaction happened
+            if (window.AndroidInterface) {
+                window.AndroidInterface.onInteractionTriggered("crystal_sparkle_burst");
+            }
+        };
+
+        function showToastMessage(title, text) {
+            const overlay = document.getElementById('message-overlay');
+            document.getElementById('message-title').innerText = title;
+            document.getElementById('message-text').innerText = text;
+            overlay.classList.add('show');
+
+            // Automatically hide after 4 seconds
+            setTimeout(() => {
+                overlay.classList.remove('show');
+            }, 4000);
+        }
+
+        // ==========================================
+        // RENDER LOOP & PHYSICS UPDATES
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            if (isModelVisible) {
+                // Apply rotation velocities
+                crystalGroup.rotation.y += rotationVelocity.y;
+                crystalGroup.rotation.x += rotationVelocity.x;
+
+                // Rotate inner wireframe crystal in reverse for high-tech premium effect
+                innerCrystal.rotation.y -= rotationVelocity.y * 1.5;
+                innerCrystal.rotation.z += 0.01;
+
+                // Slow down rotation if not dragging (decay/friction)
+                if (!isDragging) {
+                    const targetDecay = burstActive ? 0.96 : 0.93;
+                    rotationVelocity.y *= targetDecay;
+                    rotationVelocity.x *= targetDecay;
+
+                    // Return to slow default rotation if velocity drops low
+                    if (Math.abs(rotationVelocity.y) < 0.006 && !burstActive) {
+                        rotationVelocity.y += (0.006 - rotationVelocity.y) * 0.05;
+                    }
+                    if (Math.abs(rotationVelocity.x) < 0.002 && !burstActive) {
+                        rotationVelocity.x += (0.002 - rotationVelocity.x) * 0.05;
+                    }
+                }
+
+                // Make the crystal float gently in mid-air
+                crystalGroup.position.y = Math.sin(time * 1.8) * 0.16;
+            }
+
+            // Animate Floating Particles
+            const positions = particleSystem.geometry.attributes.position.array;
+            const velocities = particleSystem.userData.velocities;
+
+            for (let i = 0; i < particleCount; i++) {
+                const idx = i * 3;
+                let speedFactor = 1.0;
+
+                // If burst is active, push particles outwards rapidly
+                if (burstActive) {
+                    speedFactor = 4.5;
+                }
+
+                positions[idx] += velocities[i].x * speedFactor;
+                positions[idx + 1] += velocities[i].y * speedFactor;
+                positions[idx + 2] += velocities[i].z * speedFactor;
+
+                // Wrap particles: Reset position if they rise too high
+                if (positions[idx + 1] > 2.5) {
+                    positions[idx + 1] = -2.0;
+                    
+                    const theta = Math.random() * Math.PI * 2;
+                    positions[idx] = velocities[i].originalDist * 0.5 * Math.sin(theta);
+                    positions[idx + 2] = velocities[i].originalDist * 0.5 * Math.cos(theta);
+                }
+            }
+
+            particleSystem.geometry.attributes.position.needsUpdate = true;
+
+            // Handle burst decay
+            if (burstActive) {
+                burstProgress += 0.015;
+                if (burstProgress >= 1.0) {
+                    burstActive = false;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>

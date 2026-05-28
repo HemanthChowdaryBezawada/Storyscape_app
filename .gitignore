@@ -1,0 +1,23 @@
+# Android specific ignores
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Backend specific ignores
+backend/node_modules/
+backend/.env
+backend/config/firebase-service-account.json
+backend/uploads/
+
+# General ignores
+*.log
+*.tmp
+.kotlin/
+app/build/

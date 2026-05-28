@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ── Core Dark Theme ────────────────────────────────── -->
+    <color name="bg_dark">#0B1020</color>
+    <color name="surface_dark">#121826</color>
+    <color name="card_surface">#1A2235</color>
+    <color name="nav_bar_bg">#0D1525</color>
+
+    <!-- ── Brand Accent Colors ────────────────────────────── -->
+    <color name="accent_purple">#7C4DFF</color>
+    <color name="accent_purple_light">#C7A6FF</color>
+    <color name="accent_blue">#5AC8FA</color>
+    <color name="accent_red">#FF5252</color>
+
+    <!-- ── Text Colors ────────────────────────────────────── -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#A0A5B5</color>
+    <color name="text_hint">#5C6479</color>
+
+    <!-- ── Input Field Colors ─────────────────────────────── -->
+    <color name="input_field_bg">#161D2F</color>
+    <color name="input_field_focused">#1E253A</color>
+    <color name="input_icon_tint">#A0A5B5</color>
+
+    <!-- ── Utility Colors ─────────────────────────────────── -->
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="transparent">#00000000</color>
+    <color name="divider_subtle">#1AFFFFFF</color>
+    <color name="shadow_color">#40000000</color>
+    <color name="overlay_dark">#99000000</color>
+    <color name="glow_purple">#4D7C4DFF</color>
+
+    <!-- ── Dashboard / Gamification Colors ───────────────── -->
+    <color name="xp_gold">#FFD060</color>
+    <color name="streak_orange">#FF7A3D</color>
+    <color name="progress_bg">#2A3349</color>
+    <color name="chip_bg">#1E2A42</color>
+    <color name="chip_border">#2E3E5C</color>
+
+    <!-- ── AR Scan Colors ─────────────────────────────────── -->
+    <color name="ar_overlay">#99000000</color>
+    <color name="scan_corner">#CCFFFFFF</color>
+    <color name="scan_btn_bg">#CC1A1A2E</color>
+
+    <!-- ── Story Cover Gradient Colors ───────────────────── -->
+    <color name="story_crystal_start">#1A3A5C</color>
+    <color name="story_crystal_end">#0D1E35</color>
+    <color name="story_dino_start">#2D4A1E</color>
+    <color name="story_dino_end">#111F0A</color>
+    <color name="story_reef_start">#0E3D4A</color>
+    <color name="story_reef_end">#061D23</color>
+    <color name="story_phoenix_start">#4A2010</color>
+    <color name="story_phoenix_end">#231008</color>
+    <color name="story_galaxy_start">#1A1040</color>
+    <color name="story_galaxy_end">#0A0820</color>
+</resources>

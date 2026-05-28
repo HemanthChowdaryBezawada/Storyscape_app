@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark"
+    tools:context=".activities.ARScanActivity">
+
+    <!-- CameraX Preview for live camera feed -->
+    <androidx.camera.view.PreviewView
+        android:id="@+id/viewFinder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Subtle vignette gradient overlay -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_ar_vignette" />
+
+    <!-- Transparent WebView running Three.js 3D crystal -->
+    <WebView
+        android:id="@+id/arWebView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent" />
+
+    <!-- ===== "Point camera" label pill at top ===== -->
+    <TextView
+        android:id="@+id/tv_ar_guidance"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Point camera at story page"
+        android:textColor="@color/white"
+        android:textSize="15sp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/bg_ar_label_pill"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="72dp" />
+
+    <!-- ===== SCAN FRAME CORNERS ===== -->
+    <!-- We use a FrameLayout acting as the scan zone  -->
+    <FrameLayout
+        android:id="@+id/fl_scan_frame"
+        android:layout_width="280dp"
+        android:layout_height="340dp"
+        android:layout_gravity="center">
+
+        <!-- Top-left corner -->
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="top|start"
+            android:src="@drawable/ic_scan_corner_tl"
+            android:contentDescription="Scan Frame" />
+
+        <!-- Top-right corner -->
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="top|end"
+            android:src="@drawable/ic_scan_corner_tr"
+            android:contentDescription="Scan Frame" />
+
+        <!-- Placeholder AR character area (center of scan frame) -->
+        <LinearLayout
+            android:id="@+id/ll_ar_character"
+            android:layout_width="180dp"
+            android:layout_height="180dp"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/bg_ar_character_bg"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✨"
+                android:textSize="56sp"
+                android:gravity="center" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AR Character"
+                android:textColor="#80FFFFFF"
+                android:textSize="12sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- Bottom-left corner -->
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|start"
+            android:src="@drawable/ic_scan_corner_bl"
+            android:contentDescription="Scan Frame" />
+
+        <!-- Bottom-right corner -->
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|end"
+            android:src="@drawable/ic_scan_corner_br"
+            android:contentDescription="Scan Frame" />
+
+    </FrameLayout>
+
+    <!-- ===== "Tap to interact" button below scan frame ===== -->
+    <TextView
+        android:id="@+id/btn_tap_interact"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="👆  Tap to interact"
+        android:textColor="@color/white"
+        android:textSize="14sp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:background="@drawable/bg_ar_label_pill"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="520dp"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <!-- ===== BOTTOM CONTROL BAR ===== -->
+    <RelativeLayout
+        android:id="@+id/rl_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:layout_gravity="bottom"
+        android:paddingStart="40dp"
+        android:paddingEnd="40dp"
+        android:paddingBottom="28dp">
+
+        <!-- Exit Button (left) -->
+        <FrameLayout
+            android:id="@+id/btn_ar_exit"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_ar_control_btn"
+            android:layout_centerVertical="true"
+            android:layout_alignParentStart="true"
+            android:clickable="true"
+            android:focusable="true">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_close"
+                android:contentDescription="Exit AR" />
+        </FrameLayout>
+
+        <!-- Main Scan Action Button (center) -->
+        <FrameLayout
+            android:id="@+id/btn_ar_scan_action"
+            android:layout_width="68dp"
+            android:layout_height="68dp"
+            android:layout_centerInParent="true"
+            android:clickable="true"
+            android:focusable="true">
+            <!-- Outer ring -->
+            <View
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:background="@drawable/bg_scan_outer_ring" />
+            <!-- Inner scan btn -->
+            <FrameLayout
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_scan_btn">
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_scan_nav"
+                    android:contentDescription="Scan"
+                    android:tint="@color/bg_dark" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- Gallery Button (right) -->
+        <FrameLayout
+            android:id="@+id/btn_ar_gallery"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_ar_control_btn"
+            android:layout_centerVertical="true"
+            android:layout_alignParentEnd="true"
+            android:clickable="true"
+            android:focusable="true">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_gallery"
+                android:contentDescription="Select from Gallery" />
+        </FrameLayout>
+
+    </RelativeLayout>
+
+    <!-- ===== AI ANALYZING SCREEN OVERLAY ===== -->
+    <LinearLayout
+        android:id="@+id/ll_ai_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#E60B1020"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:indeterminateTint="@color/accent_blue"
+            android:layout_marginBottom="24dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AI Scene Understanding"
+            android:textColor="@color/accent_blue"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/tv_ai_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lumina is analyzing the story page..."
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp"
+            android:gravity="center"
+            android:paddingStart="40dp"
+            android:paddingEnd="40dp" />
+    </LinearLayout>
+
+    <!-- ===== DETECTED STORY PREVIEW CARD ===== -->
+    <FrameLayout
+        android:id="@+id/fl_story_preview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B30B1020"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="320dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_dialogue_card"
+            android:padding="24dp"
+            android:elevation="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✨  Story Generated Successfully!"
+                android:textColor="@color/accent_blue"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="16dp" />
+
+            <!-- Cover Image Preview -->
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="160dp"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                android:layout_marginBottom="16dp">
+                <ImageView
+                    android:id="@+id/iv_preview_cover"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/img_crystal_cave_hero"
+                    android:contentDescription="Matched Story Cover" />
+            </androidx.cardview.widget.CardView>
+
+            <TextView
+                android:id="@+id/tv_preview_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="The Crystal Cave"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="4dp" />
+
+            <TextView
+                android:id="@+id/tv_preview_category"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Magic • Fantasy"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="16dp" />
+
+            <!-- Detected keywords -->
+            <TextView
+                android:id="@+id/tv_preview_keywords"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Keywords: cave, crystals, glowing runes"
+                android:textColor="@color/accent_blue"
+                android:textSize="13sp"
+                android:gravity="center"
+                android:layout_marginBottom="24dp"
+                android:textStyle="italic" />
+
+            <!-- CTA Enter button -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_preview_enter"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="Enter Storyscape"
+                android:textColor="@color/white"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:cornerRadius="24dp"
+                app:backgroundTint="@null"
+                android:background="@drawable/bg_button_gradient"
+                app:icon="@drawable/ic_arrow_right"
+                app:iconGravity="textEnd"
+                app:iconTint="@color/white"
+                app:iconPadding="8dp" />
+        </LinearLayout>
+    </FrameLayout>
+
+</FrameLayout>
+

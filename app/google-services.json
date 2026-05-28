@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "588646570301",
+    "project_id": "ar-storyscape",
+    "storage_bucket": "ar-storyscape.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:588646570301:android:ffed8fcd7d19fa81280d54",
+        "android_client_info": {
+          "package_name": "com.example.storyscape"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDpv7raMBs4CnKn7YtVWwsQGGhhJDw8e7g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
