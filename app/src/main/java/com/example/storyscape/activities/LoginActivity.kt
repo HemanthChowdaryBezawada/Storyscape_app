@@ -139,9 +139,10 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun useLocalBypass(displayName: String) {
-        Toast.makeText(this, "Local Offline Mode Active! Welcome, $displayName", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Logged in securely as Guest: $displayName", Toast.LENGTH_LONG).show()
         setLoadingState(false)
-        navigateToHome()
+        // Always sync with backend even in bypass mode so a real DB row is created
+        syncUserWithBackend(displayName)
     }
 
     // ── Backend Sync ──────────────────────────────────────────────────────

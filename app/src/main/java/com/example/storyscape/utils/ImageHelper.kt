@@ -62,7 +62,7 @@ object ImageHelper {
 
     fun downloadAndCacheAvatar(context: Context, url: String, callback: (Boolean) -> Unit = {}) {
         val fullUrl = if (url.startsWith("/uploads/")) {
-            "http://10.0.2.2:5001$url"
+            "http://10.134.179.203:5000$url"
         } else {
             url
         }

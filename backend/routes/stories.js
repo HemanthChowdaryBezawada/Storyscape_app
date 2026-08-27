@@ -176,113 +176,156 @@ router.post('/analyze', auth, async (req, res) => {
   try {
     const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
     const nvidiaUrl = 'https://integrate.api.nvidia.com/v1/chat/completions';
-    
-    const promptText = `
-      You are an expert children's interactive storyteller. 
-      Analyze the attached image. The image could be a scanned children's storybook illustration OR any document/document image (for example, a court document, contract, letter, code snippet, etc.).
-      
-      - CRITICAL SCENARIO: If the image contains text (such as a court document, contract, or paper page), read/extract the textual contents of the document and weave an elegant, creative, and whimsical children's adventure story BEFORE and AFTER the content of this document. Turn the legal case or document content into a magical plot device (e.g., a decree from a wizard court, a secret scroll contract, or a riddle that needs solving to resolve a dispute!).
-      - Otherwise, if it's a standard illustration, generate a brand new interactive story based on the visual elements of the illustration.
-      
-      The story must consist of an ADJUSTABLE number of interactive dialogue sequences (between 3 and 7 dialogue sequences, depending on what the narrative needs, rather than strictly hardcoding 5 sequences). The sequences must be led by an elegant character matching the story theme.
-      In addition, generate exactly 5 multiple choice quiz questions based on this story, each with exactly 4 options and a correctAnswerIndex (0 to 3).
 
-      Return a strictly formatted JSON object (without any markdown formatting block wrappers, extra notes, or preamble). 
-      Use the following JSON schema:
-      {
-        "title": "A highly creative and engaging story title matching the theme",
-        "description": "An engaging short story description summarizing the adventure",
-        "category": "Fantasy", // Must be exactly one of: Fantasy, Adventure, Animals, Space
-        "difficulty": "Easy", // Must be exactly one of: Easy, Medium, Hard
-        "duration": "15 min", // Estimated duration to complete the story
-        "keywords": ["keyword1", "keyword2", "keyword3"], // exactly 3 keywords matching visual elements
-        "dialogues": [
-          {
-            "sequenceNumber": 1,
-            "characterName": "Lumina", // A fitting character guide name based on the theme
-            "dialogueText": "First dialogue sequence introducing the reader to this magical scene."
-          },
-          {
-            "sequenceNumber": 2,
-            "characterName": "Lumina",
-            "dialogueText": "Second dialogue sequence presenting a rising action, a court decree, or a dramatic threat."
-          },
-          {
-            "sequenceNumber": 3,
-            "characterName": "Lumina",
-            "dialogueText": "Third dialogue sequence presenting a block or lock that needs an AR scan helper."
-          },
-          {
-            "sequenceNumber": 4,
-            "characterName": "Lumina",
-            "dialogueText": "Fourth dialogue sequence directing the reader to perform the AR scan on the magical object."
-          },
-          {
-            "sequenceNumber": 5,
-            "characterName": "Lumina",
-            "dialogueText": "Fifth dialogue sequence celebrating the scan success and routing them to the quiz."
-          }
-          // Add more dialogue sequences (up to 7) if the narrative requires it
-        ],
-        "quiz": [
-          {
-            "questionText": "Question text testing the story details...",
-            "options": ["Option 0", "Option 1", "Option 2", "Option 3"],
-            "correctAnswerIndex": 0 // 0-indexed index of correct answer option
-          }
-          // exactly 5 quiz questions total
-        ]
-      }
-    `;
-
-    const response = await fetch(nvidiaUrl, {
+    // ─── STEP 1: DESCRIBE THE IMAGE (Vision Task) ────────────────────────────
+    // Ask the vision model to ONLY describe what it literally sees — no story, no JSON.
+    console.log('🔍 Step 1: Requesting image description from NVIDIA Vision model...');
+    const describeResponse = await fetch(nvidiaUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
+        'Authorization': `Bearer ${apiKey}`,
+        'Accept': 'application/json'
       },
       body: JSON.stringify({
         model: 'meta/llama-3.2-11b-vision-instruct',
         messages: [
           {
+            role: 'system',
+            content: 'You are a precise image analyst. Describe ONLY what you literally see in the image. List the subjects, objects, setting, and any visible text. Keep the description concise (2-4 sentences).'
+          },
+          {
             role: 'user',
             content: [
               {
                 type: 'text',
-                text: promptText
+                text: 'Describe exactly what you see in this image: the subjects (people, animals, objects), the setting/location, and any visible text. Be specific and literal.'
               },
               {
                 type: 'image_url',
-                image_url: {
-                  url: `data:image/jpeg;base64,${cleanBase64}`
-                }
+                image_url: { url: `data:image/jpeg;base64,${cleanBase64}` }
               }
             ]
           }
         ],
-        max_tokens: 1024,
+        max_tokens: 300,
+        temperature: 0.2
+      })
+    });
+
+    if (!describeResponse.ok) {
+      const errText = await describeResponse.text();
+      throw new Error(`NVIDIA Vision description failed: ${describeResponse.status} - ${errText}`);
+    }
+
+    const describeData = await describeResponse.json();
+    const imageDescription = describeData.choices[0].message.content.trim();
+    console.log('--- NVIDIA IMAGE DESCRIPTION ---');
+    console.log(imageDescription);
+    console.log('--------------------------------');
+
+    // ─── STEP 2: GENERATE STORY FROM DESCRIPTION (Text Task) ─────────────────
+    // Now use the grounded image description to generate a story — no image needed.
+    console.log('✍️  Step 2: Generating story from image description...');
+
+    // Determine keywords from the image description for AR scene selection
+    const descLower = imageDescription.toLowerCase();
+    let arKeyword = 'magic';
+    if (/\bman\b|\bwoman\b|\bperson\b|\bboy\b|\bgirl\b|\bhusband\b|\bwife\b|\bcouple\b|\bhuman\b/.test(descLower)) {
+      arKeyword = descLower.match(/\bwoman\b|\bwife\b/) ? 'woman' : 'man';
+    } else if (/space|rocket|planet|astronaut|star/.test(descLower)) {
+      arKeyword = 'space';
+    } else if (/dinosaur|prehistoric|volcano/.test(descLower)) {
+      arKeyword = 'dinosaur';
+    } else if (/ocean|fish|underwater|coral|reef/.test(descLower)) {
+      arKeyword = 'ocean';
+    } else if (/animal|dog|cat|bear|bird|lion|wolf/.test(descLower)) {
+      arKeyword = 'animal';
+    } else if (/forest|tree|jungle|nature|woods/.test(descLower)) {
+      arKeyword = 'forest';
+    } else if (/building|house|city|town/.test(descLower)) {
+      arKeyword = 'building';
+    }
+
+    const storyPromptText = `
+You are an expert children's interactive storyteller and a strict JSON data generator.
+
+The image that was scanned shows the following:
+"${imageDescription}"
+
+Based on this scene description, create a whimsical, creative children's fantasy adventure story inspired by the people, setting, or events described. Transform real-world themes into magical, age-appropriate narratives (e.g., a couple arguing → two wizards having a magical misunderstanding; a person at a door → a hero setting off on a quest).
+
+MANDATORY RULE — Your "keywords" array MUST include "${arKeyword}" as the first keyword (it matches the AR scene selector).
+
+The story must have 5 interactive dialogue sequences led by a narrator character fitting the theme.
+Generate exactly 5 multiple choice quiz questions, each with exactly 4 options and a correctAnswerIndex (0 to 3).
+
+Return ONLY a raw JSON object with this exact structure (no markdown, no backticks, no preamble):
+{
+  "title": "Creative engaging story title",
+  "description": "Short engaging story summary",
+  "category": "Fantasy",
+  "difficulty": "Easy",
+  "duration": "15 min",
+  "keywords": ["${arKeyword}", "keyword2", "keyword3"],
+  "dialogues": [
+    {"sequenceNumber": 1, "characterName": "Lumina", "dialogueText": "..."},
+    {"sequenceNumber": 2, "characterName": "Lumina", "dialogueText": "..."},
+    {"sequenceNumber": 3, "characterName": "Lumina", "dialogueText": "..."},
+    {"sequenceNumber": 4, "characterName": "Lumina", "dialogueText": "..."},
+    {"sequenceNumber": 5, "characterName": "Lumina", "dialogueText": "..."}
+  ],
+  "quiz": [
+    {"questionText": "...", "options": ["A", "B", "C", "D"], "correctAnswerIndex": 0},
+    {"questionText": "...", "options": ["A", "B", "C", "D"], "correctAnswerIndex": 0},
+    {"questionText": "...", "options": ["A", "B", "C", "D"], "correctAnswerIndex": 0},
+    {"questionText": "...", "options": ["A", "B", "C", "D"], "correctAnswerIndex": 0},
+    {"questionText": "...", "options": ["A", "B", "C", "D"], "correctAnswerIndex": 0}
+  ]
+}
+`;
+
+    const storyResponse = await fetch(nvidiaUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        model: 'meta/llama-3.2-11b-vision-instruct',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are an expert children\'s storyteller. Output ONLY a raw JSON object. No markdown, no backticks, no text before or after the JSON.'
+          },
+          {
+            role: 'user',
+            content: storyPromptText
+          }
+        ],
+        max_tokens: 2048,
         temperature: 0.7
       })
     });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`NVIDIA Vision completion failed: ${response.status} - ${errText}`);
+    if (!storyResponse.ok) {
+      const errText = await storyResponse.text();
+      throw new Error(`NVIDIA story generation failed: ${storyResponse.status} - ${errText}`);
     }
 
-    const responseData = await response.json();
-    let content = responseData.choices[0].message.content.trim();
+    const storyResponseData = await storyResponse.json();
+    let content = storyResponseData.choices[0].message.content.trim();
 
-    console.log('--- NVIDIA VLM RAW CONTENT ---');
+    console.log('--- NVIDIA STORY JSON RAW ---');
     console.log(content);
-    console.log('------------------------------');
+    console.log('----------------------------');
 
-    // Clean markdown tags if returned
+    // Strip any markdown wrappers
     if (content.startsWith('```')) {
       content = content.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
     }
-
-    // Secondary extraction: search for first '{' and last '}' to strip any surrounding text/preamble
+    // Extract JSON from surrounding text
     const startIdx = content.indexOf('{');
     const endIdx = content.lastIndexOf('}');
     if (startIdx !== -1 && endIdx !== -1) {
@@ -290,16 +333,17 @@ router.post('/analyze', auth, async (req, res) => {
     }
 
     const storyData = JSON.parse(content);
-    
+
+    // Ensure the AR keyword is always present as the first keyword
+    if (!storyData.keywords || !storyData.keywords.includes(arKeyword)) {
+      storyData.keywords = [arKeyword, ...(storyData.keywords || []).slice(0, 2)];
+    }
+
     // Choose appropriate local cover asset based on the generated category
     let coverRes = 'img_crystal_cave_hero';
-    if (storyData.category === 'Adventure') {
-      coverRes = 'bg_story_cover_reef';
-    } else if (storyData.category === 'Animals') {
-      coverRes = 'bg_story_cover_phoenix';
-    } else if (storyData.category === 'Space') {
-      coverRes = 'bg_story_cover_galaxy';
-    }
+    if (storyData.category === 'Adventure') coverRes = 'bg_story_cover_reef';
+    else if (storyData.category === 'Animals') coverRes = 'bg_story_cover_phoenix';
+    else if (storyData.category === 'Space') coverRes = 'bg_story_cover_galaxy';
 
     const storyId = `story_${Date.now()}`;
     const dialoguesStr = JSON.stringify(storyData.dialogues);
@@ -312,12 +356,13 @@ router.post('/analyze', auth, async (req, res) => {
       [storyId, storyData.title, storyData.description, storyData.duration || '15 min', 250, storyData.difficulty || 'Easy', storyData.category || 'Fantasy', coverRes, dialoguesStr, quizStr]
     );
 
-    console.log(`✅ Dynamically generated and saved custom story and quiz: ${storyData.title} (${storyId})`);
+    console.log(`✅ Dynamically generated and saved story: ${storyData.title} (${storyId})`);
+    console.log(`🎯 AR keyword resolved: "${arKeyword}" → based on image description`);
 
     return res.json({
       success: true,
       matchedStoryId: storyId,
-      keywords: storyData.keywords || ['custom', 'illustration', 'magic'],
+      keywords: storyData.keywords,
       message: `✨ Custom AI story developed successfully!`,
       title: storyData.title,
       category: storyData.category,

@@ -84,9 +84,22 @@
             android:textStyle="bold" />
     </RelativeLayout>
 
+    <!-- ===== AR 3D WEBVIEW (middle empty space) ===== -->
+    <WebView
+        android:id="@+id/ar_story_webview"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:background="@android:color/transparent"
+        app:layout_constraintTop_toBottomOf="@id/rl_top_bar"
+        app:layout_constraintBottom_toTopOf="@id/cl_dialogue_area"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+
     <!-- ===== DIALOGUE CARD & AVATAR ===== -->
     <!-- We layout the dialogue card and avatar at the bottom -->
     <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/cl_dialogue_area"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="20dp"

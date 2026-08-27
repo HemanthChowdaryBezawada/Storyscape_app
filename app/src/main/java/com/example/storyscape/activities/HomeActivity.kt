@@ -48,12 +48,15 @@ class HomeActivity : AppCompatActivity() {
         loadStoriesFromBackend()
     }
 
-    private fun renderUserHeader() {
-        val currentUser = FirebaseAuth.getInstance().currentUser
-        val firstName = currentUser?.displayName?.takeIf { it.isNotBlank() }?.split(" ")?.firstOrNull()
-            ?: currentUser?.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
-            ?: "Explorer"
-        binding.tvGreeting.text = "Hi, $firstName!"
+    private fun renderUserHeader(displayNameOverride: String? = null) {
+        val name = displayNameOverride
+            ?: run {
+                val currentUser = FirebaseAuth.getInstance().currentUser
+                currentUser?.displayName?.takeIf { it.isNotBlank() }?.split(" ")?.firstOrNull()
+                    ?: currentUser?.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
+                    ?: "Explorer"
+            }
+        binding.tvGreeting.text = "Hi, $name!"
         ImageHelper.loadAvatar(this, binding.ivAvatar, R.drawable.ic_user)
     }
 
@@ -75,6 +78,12 @@ class HomeActivity : AppCompatActivity() {
                     if (response.isSuccessful && response.body()?.success == true) {
                         val profile = response.body()!!.profile
                         runOnUiThread {
+                            // Update greeting with the real name from the database
+                            val firstName = profile.displayName
+                                ?.takeIf { it.isNotBlank() }
+                                ?.split(" ")?.firstOrNull()
+                                ?: "Explorer"
+                            renderUserHeader(firstName)
                             binding.tvXp.text = "${profile.xp ?: 0} XP"
                             binding.tvStreak.text = "${profile.streak ?: 1} DAY STREAK"
                         }

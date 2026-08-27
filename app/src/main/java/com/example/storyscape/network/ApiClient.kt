@@ -11,9 +11,9 @@ import java.util.concurrent.TimeUnit
 object ApiClient {
     private val BASE_URL: String by lazy {
         if (isEmulator()) {
-            "http://10.0.2.2:5001/api/"
+            "http://10.0.2.2:5000/api/"
         } else {
-            "http://127.0.0.1:5001/api/"
+            "http://10.229.106.203:5000/api/"
         }
     }
 
@@ -110,8 +110,8 @@ object ApiClient {
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
         })
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
     private val retrofit = Retrofit.Builder()

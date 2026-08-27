@@ -148,9 +148,10 @@ class SignupActivity : AppCompatActivity() {
     }
 
     private fun useLocalBypass(fullName: String) {
-        Toast.makeText(this, "Local Offline Mode Active! Welcome, $fullName", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Logged in securely as Guest: $fullName", Toast.LENGTH_LONG).show()
         setLoadingState(false)
-        navigateToHome()
+        // Always sync with backend so a real DB row is created with the user's name
+        syncUserWithBackend(fullName)
     }
 
     private fun setLoadingState(isLoading: Boolean) {

@@ -62,16 +62,22 @@ class ProfileActivity : AppCompatActivity() {
                     if (response.isSuccessful && response.body()?.success == true) {
                         val profile = response.body()!!.profile
 
-                        // Update UI with real backend data
-                        binding.tvProfileSubtitle.text = profile.bio ?: "Explorer of Digital Worlds"
-                        binding.tvProfileHeaderXp.text = "${profile.xp ?: 0} XP"
+                        runOnUiThread {
+                            // Prefer backend DB name over Firebase name
+                            val name = profile.displayName?.takeIf { it.isNotBlank() }
+                                ?: auth.currentUser?.displayName
+                                ?: "Explorer"
+                            binding.tvProfileName.text = name
+                            binding.tvProfileSubtitle.text = profile.bio ?: (auth.currentUser?.email ?: "Explorer of Digital Worlds")
+                            binding.tvProfileHeaderXp.text = "${profile.xp ?: 0} XP"
 
-                        val avatar = profile.avatarUrl
-                        if (!avatar.isNullOrEmpty() && avatar.startsWith("/uploads/")) {
-                            ImageHelper.downloadAndCacheAvatar(this@ProfileActivity, avatar) { success ->
-                                if (success) {
-                                    runOnUiThread {
-                                        ImageHelper.loadAvatar(this@ProfileActivity, binding.ivProfileAvatar)
+                            val avatar = profile.avatarUrl
+                            if (!avatar.isNullOrEmpty() && avatar.startsWith("/uploads/")) {
+                                ImageHelper.downloadAndCacheAvatar(this@ProfileActivity, avatar) { success ->
+                                    if (success) {
+                                        runOnUiThread {
+                                            ImageHelper.loadAvatar(this@ProfileActivity, binding.ivProfileAvatar)
+                                        }
                                     }
                                 }
                             }

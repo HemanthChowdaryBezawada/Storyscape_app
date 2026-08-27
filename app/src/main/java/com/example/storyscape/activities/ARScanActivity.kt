@@ -24,6 +24,8 @@ import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -43,6 +45,7 @@ import java.util.concurrent.Executors
 import com.example.storyscape.network.ApiClient
 import com.example.storyscape.network.AnalyzeImageRequest
 import com.example.storyscape.network.AnalyzeImageResponse
+import java.io.File
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -57,7 +60,7 @@ class ARScanActivity : AppCompatActivity() {
     // Core parameters for narrative customization
     private var storyId = "crystal_cave"
     private var isLaunchedFromStory = false
-    private var imageCapture: androidx.camera.core.ImageCapture? = null
+    private var imageCapture: ImageCapture? = null
     
     // Asynchronous executors & background engines
     private lateinit var cameraExecutor: ExecutorService
@@ -282,23 +285,27 @@ class ARScanActivity : AppCompatActivity() {
             // Capture photo using CameraX ImageCapture
             val capture = imageCapture
             if (capture != null) {
-                capture.takePicture(
-                    ContextCompat.getMainExecutor(this),
-                    object : androidx.camera.core.ImageCapture.OnImageCapturedCallback() {
-                        override fun onCaptureSuccess(imageProxy: ImageProxy) {
-                            val bitmap = imageProxyToBitmap(imageProxy)
-                            imageProxy.close()
+                val outputFile = File.createTempFile("storyscape_scan_", ".jpg", cacheDir)
+                val outputOptions = ImageCapture.OutputFileOptions.Builder(outputFile).build()
 
+                capture.takePicture(
+                    outputOptions,
+                    ContextCompat.getMainExecutor(this),
+                    object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+                            val bitmap = android.graphics.BitmapFactory.decodeFile(outputFile.absolutePath)
                             if (bitmap != null) {
                                 val base64 = bitmapToBase64(bitmap)
                                 uploadAndAnalyzeImage(base64)
                             } else {
                                 triggerFallbackMatch()
                             }
+                            outputFile.deleteOnExit()
                         }
 
-                        override fun onError(exception: androidx.camera.core.ImageCaptureException) {
+                        override fun onError(exception: ImageCaptureException) {
                             exception.printStackTrace()
+                            outputFile.delete()
                             triggerFallbackMatch()
                         }
                     }
@@ -366,8 +373,8 @@ class ARScanActivity : AppCompatActivity() {
             binding.flScanFrame.visibility = View.GONE
             binding.btnArScanAction.visibility = View.GONE
 
-            // Inject 3D Model parameter call to WebGL page
-            binding.arWebView.loadUrl("javascript:window.showModel('$detectedMarker')")
+            // Inject 3D Model parameter call to WebGL page (no keywords for barcode scans)
+            binding.arWebView.loadUrl("javascript:window.showModel('$detectedMarker', [])")
 
             // Update guidance pill text
             val activeGuidance = when (detectedMarker) {
@@ -547,14 +554,6 @@ class ARScanActivity : AppCompatActivity() {
         }
     }
 
-    private fun imageProxyToBitmap(image: ImageProxy): android.graphics.Bitmap? {
-        val planeProxy = image.planes[0]
-        val buffer = planeProxy.buffer
-        val bytes = ByteArray(buffer.remaining())
-        buffer.get(bytes)
-        return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    }
-
     private fun bitmapToBase64(bitmap: android.graphics.Bitmap): String {
         val byteArrayOutputStream = java.io.ByteArrayOutputStream()
         val scaledBitmap = android.graphics.Bitmap.createScaledBitmap(bitmap, 640, 480, true)
@@ -617,27 +616,22 @@ class ARScanActivity : AppCompatActivity() {
 
     private fun triggerFallbackMatch() {
         runOnUiThread {
-            Toast.makeText(this@ARScanActivity, "AI Analysis completed cleanly.", Toast.LENGTH_SHORT).show()
-            val list = if (isLaunchedFromStory) {
-                listOf(storyId)
-            } else {
-                listOf("crystal_cave", "dino_valley", "cosmic_reef", "lost_phoenix", "galaxy_quest")
-            }
-            val randomStoryId = list.random()
-            val mockKeywords = when (randomStoryId) {
-                "dino_valley" -> listOf("dinosaurs", "volcano", "jungle")
-                "cosmic_reef" -> listOf("ocean", "coral reef", "bioluminescence")
+            // If launched from a preset story, keep that story; otherwise use crystal_cave as neutral fallback
+            val fallbackId = if (isLaunchedFromStory) storyId else "crystal_cave"
+            val fallbackKeywords = when (fallbackId) {
+                "dino_valley"  -> listOf("dinosaurs", "volcano", "jungle")
+                "cosmic_reef"  -> listOf("ocean", "coral reef", "bioluminescence")
                 "lost_phoenix" -> listOf("fire bird", "fiery peak", "legendary")
                 "galaxy_quest" -> listOf("spaceship", "starfighter", "asteroid")
-                else -> listOf("crystals", "cavern", "runes")
+                else           -> listOf("crystals", "cavern", "runes")
             }
 
             Handler(Looper.getMainLooper()).postDelayed({
+                binding.llAiLoading.visibility = View.GONE
                 if (isLaunchedFromStory) {
-                    binding.llAiLoading.visibility = View.GONE
-                    handleMarkerDetected(randomStoryId)
+                    handleMarkerDetected(fallbackId)
                 } else {
-                    showStoryPreview(randomStoryId, mockKeywords)
+                    showStoryPreview(fallbackId, fallbackKeywords)
                 }
             }, 1200)
         }
@@ -688,16 +682,76 @@ class ARScanActivity : AppCompatActivity() {
             binding.ivPreviewCover.setImageResource(coverRes)
             binding.tvPreviewKeywords.text = "AI Keywords: " + keywords.joinToString(" • ")
 
+            // Resolve AR scene type from keywords/category for this scan result
+            val resolvedScene = resolveArSceneFromScan(storyId, keywords, aiCategory)
+            val keywordsJson  = keywordsToJsonArray(keywords)
+
+            // Show the AR compound in the scan-screen WebView
+            binding.arWebView.loadUrl("javascript:window.showModel('$resolvedScene', $keywordsJson)")
+            isModelUnlocked = true
+            binding.flScanFrame.visibility = View.GONE
+            binding.btnArScanAction.visibility = View.GONE
+            binding.btnTapInteract.visibility = View.VISIBLE
+
             binding.btnPreviewEnter.setOnClickListener {
                 binding.flStoryPreview.visibility = View.GONE
                 val intent = Intent(this@ARScanActivity, InteractiveStoryActivity::class.java).apply {
                     putExtra("STORY_ID", storyId)
+                    // Pass the resolved AR scene so InteractiveStoryActivity shows the right GLB
+                    putExtra(InteractiveStoryActivity.EXTRA_AR_SCENE_TYPE, resolvedScene)
+                    putStringArrayListExtra(InteractiveStoryActivity.EXTRA_AR_KEYWORDS, ArrayList(keywords))
                 }
                 startActivity(intent)
                 overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
                 finish()
             }
         }
+    }
+
+    /**
+     * Resolves which AR scene compound to display based on matched storyId, AI keywords, and category.
+     * Priority: explicit preset storyId → category → keyword matching → crystal_cave default.
+     */
+    private fun resolveArSceneFromScan(
+        storyId: String,
+        keywords: List<String>,
+        category: String?
+    ): String {
+        // Preset story IDs always have a fixed scene
+        when (storyId) {
+            "dino_valley"  -> return "dino"
+            "cosmic_reef"  -> return "reef"
+            "lost_phoenix" -> return "phoenix"
+            "galaxy_quest" -> return "space"
+            "crystal_cave" -> return "crystal_cave"
+        }
+        // For AI-generated stories, use category first
+        when (category) {
+            "Adventure" -> return "dino"
+            "Space"     -> return "space"
+            "Animals"   -> return "animal"
+        }
+        // Keyword-based fallback
+        val kw = keywords.joinToString(" ").lowercase()
+        return when {
+            kw.contains(Regex("dinosaur|dino|prehistoric|volcano|jurassic")) -> "dino"
+            kw.contains(Regex("space|rocket|planet|galaxy|astronaut|star"))  -> "space"
+            kw.contains(Regex("ocean|reef|coral|underwater|fish|aquatic"))   -> "reef"
+            kw.contains(Regex("phoenix|fire|flame|bird|feather|eagle"))       -> "phoenix"
+            kw.contains(Regex("animal|deer|dog|cat|bear|lion|wolf|fox"))      -> "animal"
+            kw.contains(Regex("building|city|house|town|architecture"))       -> "building"
+            kw.contains(Regex("forest|tree|jungle|nature|woods|man|woman|person|human|child|boy|girl")) -> "forest_human"
+            else -> "crystal_cave"
+        }
+    }
+
+    /**
+     * Converts a list of keyword strings to a JSON array string safe for JS injection.
+     * e.g. ["man", "forest", "tree"] → '["man","forest","tree"]'
+     */
+    private fun keywordsToJsonArray(keywords: List<String>): String {
+        val escaped = keywords.map { it.replace("\\", "\\\\").replace("\"", "\\\"") }
+        return "[" + escaped.joinToString(",") { "\"$it\"" } + "]"
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
